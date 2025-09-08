@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="cs">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matematická obloha</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #e0f7fa;
+            margin: 0;
+            padding: 0;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 2em;
+            font-size: 1.2em;
+            margin: 20px 0;
+        }
+
+        .sky {
+            position: relative;
+            width: 100vw;
+            max-width: 900px;
+            height: 350px;
+            margin: 0 auto;
+            background: linear-gradient(to top, #90caf9 60%, #e3f2fd 100%);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .example {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            min-width: 80px;
+            padding: 12px 20px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
+            font-size: 1.3em;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: background 0.2s, border-color 0.2s;
+            user-select: none;
+        }
+
+        .example.correct {
+            background: #c8e6c9;
+            border-color: #388e3c;
+            color: #388e3c;
+        }
+
+        .example.incorrect {
+            background: #ffcdd2;
+            border-color: #d32f2f;
+            color: #d32f2f;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="scoreboard">
+        <div>Správně: <span id="score-correct">0</span></div>
+        <div id="rockets" style="display:flex;align-items:center;gap:8px;font-size:2em">
+            <span class="rocket" id="rocket-1">❤️</span>
+            <span class="rocket" id="rocket-2">❤️</span>
+            <span class="rocket" id="rocket-3">❤️</span>
+        </div>
+    </div>
+    <div style="display:flex;justify-content:center;margin-bottom:10px;align-items:center;gap:1em">
+        <label for="speed-slider">Rychlost:</label>
+        <input type="range" id="speed-slider" min="0.5" max="5" value="0.5" step="0.05" style="width:200px">
+        <span id="speed-value">2.5</span>
+        <label for="ratio-slider" style="margin-left:2em">Poměr správných:</label>
+        <input type="range" id="ratio-slider" min="0" max="1" value="0.6" step="0.01" style="width:120px">
+        <span id="ratio-value">60%</span>
+    </div>
+    <div class="sky" id="sky"></div>
+    <script>
+        // Vykreslení řádků do oblohy
+        function drawRows() {
+            const sky = document.getElementById('sky');
+            // Odstraň staré řádky
+            const oldLines = sky.querySelectorAll('.sky-row');
+            oldLines.forEach(line => line.remove());
+            // Výška boxíku (v CSS: padding 12px + font 1.3em + border + radius, odhadneme 48px)
+            const boxHeight = 48;
+            // Počet řádků podle výšky oblohy a boxíku
+            const skyHeight = sky.offsetHeight;
+            const minTop = 30; // první řádek 30px odshora
+            const maxTop = skyHeight - boxHeight - 10;
+            const totalRows = Math.floor((maxTop - minTop) / boxHeight);
+            window.totalRows = totalRows; // pro další skripty
+            for (let i = 0; i < totalRows; i++) {
+                const top = minTop + i * boxHeight;
+                const line = document.createElement('div');
+                line.className = 'sky-row';
+                line.style.position = 'absolute';
+                line.style.left = '0';
+                line.style.width = '100%';
+                line.style.top = top + 'px';
+                line.style.height = boxHeight + 'px';
+                // line.style.borderTop = '2px solid #1976d2';
+                // line.style.borderBottom = '2px solid #1976d2';
+                line.style.boxSizing = 'border-box';
+                line.style.zIndex = '0';
+                sky.appendChild(line);
+            }
+        }
+        window.addEventListener('resize', drawRows);
+        // Po načtení stránky vykresli řádky
+        window.addEventListener('DOMContentLoaded', drawRows);
+        setTimeout(drawRows, 100); // Pro jistotu po inicializaci
+    </script>
+    <script>
+        // Slider pro poměr správných příkladů
+        const ratioSlider = document.getElementById('ratio-slider');
+        const ratioValue = document.getElementById('ratio-value');
+        let correctRatio = parseFloat(ratioSlider.value);
+        ratioSlider.addEventListener('input', function () {
+            correctRatio = parseFloat(ratioSlider.value);
+            ratioValue.textContent = Math.round(correctRatio * 100) + '%';
+        });
+
+        // Generování příkladů
+        function generateExample() {
+            const op = Math.random() < 0.5 ? '+' : '-';
+            let a, b, result, correct;
+            if (op === '+') {
+                a = Math.floor(Math.random() * 11) + 1; // 1-11
+                b = Math.floor(Math.random() * (20 - a + 1)); // 0-(20-a)
+                result = a + b;
+            } else {
+                a = Math.floor(Math.random() * 20) + 1; // 1-20
+                b = Math.floor(Math.random() * a); // 0-(a-1)
+                result = a - b;
+            }
+            // Rozhodni jestli bude příklad správný nebo ne podle slideru
+            correct = Math.random() < correctRatio;
+            let shownResult = correct ? result : result + (Math.random() < 0.5 ? 1 : -1);
+            // Zajisti že shownResult je v rozumném rozsahu
+            if (shownResult < 0) shownResult = 0;
+            if (shownResult > 20) shownResult = 20;
+            return {
+                text: `${a} ${op} ${b} = ${shownResult}`,
+                correct: shownResult === result
+            };
+        }
+
+        const sky = document.getElementById('sky');
+        let scoreCorrect = 0;
+        let scoreIncorrect = 0;
+        let rocketsLeft = 3;
+        let gameOver = false;
+
+        function updateScore() {
+            document.getElementById('score-correct').textContent = scoreCorrect;
+            // Rakety
+            for (let i = 1; i <= 3; i++) {
+                document.getElementById('rocket-' + i).style.visibility = i <= rocketsLeft ? 'visible' : 'hidden';
+            }
+        }
+
+        function endGame(win = false) {
+            gameOver = true;
+            // Skryj všechny boxíky a zastav generování
+            Array.from(document.querySelectorAll('.example')).forEach(e => e.remove());
+            if (spawnInterval) clearInterval(spawnInterval);
+            // Zobraz hlášku
+            const sky = document.getElementById('sky');
+            const msg = document.createElement('div');
+            msg.style.position = 'absolute';
+            msg.style.top = '50%';
+            msg.style.left = '50%';
+            msg.style.transform = 'translate(-50%, -50%)';
+            msg.style.fontSize = '2em';
+            msg.style.background = '#fff';
+            msg.style.padding = '24px 40px';
+            msg.style.borderRadius = '16px';
+            msg.style.boxShadow = '0 2px 12px rgba(0,0,0,0.15)';
+            msg.style.zIndex = '10';
+            msg.textContent = win ? 'Vyhrál jsi! 🎉' : 'Konec hry!';
+            sky.appendChild(msg);
+        }
+
+        // Animace boxíků
+        // Slider pro rychlost
+        const speedSlider = document.getElementById('speed-slider');
+        const speedValue = document.getElementById('speed-value');
+        let globalSpeed = parseFloat(speedSlider.value);
+        speedSlider.addEventListener('input', function () {
+            globalSpeed = parseFloat(speedSlider.value);
+            speedValue.textContent = globalSpeed;
+        });
+
+        function getActiveBoxes() {
+            return Array.from(sky.querySelectorAll('.example'));
+        }
+
+        // Vrátí pole obsazených řádků (indexů)
+        function getUsedRows() {
+            return getActiveBoxes().map(div => parseInt(div.dataset.row));
+        }
+
+        // Správa obsazených řádků
+        let rowOccupied = [];
+
+        function spawnExample() {
+            // Počet řádků je dynamický
+            const totalRows = window.totalRows || 6;
+            if (!rowOccupied.length || rowOccupied.length !== totalRows) {
+                rowOccupied = Array(totalRows).fill(false);
+            }
+            const activeBoxes = getActiveBoxes();
+            if (activeBoxes.length >= totalRows) return;
+            // Najdi volný řádek
+            let freeRows = [];
+            for (let i = 0; i < totalRows; i++) {
+                if (!rowOccupied[i]) freeRows.push(i);
+            }
+            if (freeRows.length === 0) return;
+            // Vyber náhodný volný řádek
+            const row = freeRows[Math.floor(Math.random() * freeRows.length)];
+            rowOccupied[row] = true;
+            // Výpočet top pozice podle řádku
+            const minTop = 30;
+            const boxHeight = 48;
+            const top = minTop + row * boxHeight;
+
+            const ex = generateExample();
+            const div = document.createElement('div');
+            div.className = 'example';
+            div.textContent = ex.text;
+            div.style.left = '-120px';
+            div.style.top = (top + boxHeight / 2) + 'px'; // vystředění boxíku
+            div.style.transform = 'translateY(-50%)';
+            div.dataset.correct = ex.correct;
+            div.dataset.row = row;
+            div.clicked = false;
+            div.style.zIndex = '1';
+            sky.appendChild(div);
+
+            // Kliknutí na boxík
+            div.addEventListener('click', function () {
+                if (div.clicked || gameOver) return;
+                div.clicked = true;
+                if (div.dataset.correct === 'true') {
+                    div.classList.add('correct');
+                    scoreCorrect++;
+                    if (scoreCorrect >= 20) endGame(true);
+                } else {
+                    div.classList.add('incorrect');
+                    scoreIncorrect++;
+                    rocketsLeft--;
+                    if (rocketsLeft <= 0) endGame();
+                }
+                updateScore();
+            });
+
+            // Animace
+            let pos = -120;
+            // Všechny boxíky mají stejnou rychlost podle slideru
+            const speed = globalSpeed;
+            function animate() {
+                pos += speed;
+                div.style.left = pos + 'px';
+                if (pos < sky.offsetWidth) {
+                    if (!gameOver) requestAnimationFrame(animate);
+                } else {
+                    // Pokud nebyl kliknut, započti jako špatný pouze pokud byl příklad matematicky správný
+                    if (!div.clicked && !gameOver && div.dataset.correct === 'true') {
+                        div.classList.add('incorrect');
+                        scoreIncorrect++;
+                        rocketsLeft--;
+                        if (rocketsLeft <= 0) endGame();
+                        updateScore();
+                    }
+                    rowOccupied[row] = false; // Uvolni řádek
+                    div.remove();
+                }
+            }
+            animate();
+        }
+
+        // Dynamické generování příkladů podle rychlosti
+        let spawnInterval = null;
+        function updateSpawnInterval() {
+            if (spawnInterval) clearInterval(spawnInterval);
+            // Čím vyšší rychlost, tím kratší interval (více boxů najednou)
+            // Základ: při rychlosti 5 interval 300ms, při 0.5 interval 2000ms
+            const minMs = 300, maxMs = 2000;
+            const percent = (globalSpeed - 0.5) / (5 - 0.5);
+            const ms = maxMs - percent * (maxMs - minMs);
+            spawnInterval = setInterval(spawnExample, ms);
+        }
+        speedSlider.addEventListener('input', function () {
+            globalSpeed = parseFloat(speedSlider.value);
+            speedValue.textContent = globalSpeed;
+            updateSpawnInterval();
+        });
+        updateSpawnInterval();
+        updateScore();
+    </script>
+</body>
+
+</html>
